@@ -50,7 +50,10 @@ $composePath = Join-Path $HomeDir "docker-compose.release.yml"
 #               tar czf /b/personas.tgz -C /d .    (repeat per volume)
 #
 # Overridable: PF_REGISTRY (default ghcr.io/tichomir), PF_VERSION (default latest),
-#              PORT (GUI host port, default 3000).
+#              PORT (GUI host port, default 3000),
+#              PROJECTS_DIR (folder for team projects, default managed storage),
+#              PRODUCTS_DIR (existing products, read-only).
+# Put them in a file named .env next to this one; updates leave it alone.
 #
 # On first boot the API container seeds the built-in roles/skills/tools and an
 # empty config into the volumes. The data roots are relocated to /data/* (env
@@ -128,7 +131,10 @@ services:
       # Claude Code CLI authenticates via ANTHROPIC_API_KEY (read from the shared
       # config volume) — no host ~/.claude needed.
       - pf_config:/data/config
-      - pf_projects:/home/runner/coding              # agile-team build workspace
+      # Agile-team projects. Unset = managed storage. PROJECTS_DIR = absolute path
+      # of a folder on this computer, to see and open the projects there. Agents
+      # can change everything in that folder.
+      - ${PROJECTS_DIR:-pf_projects}:/home/runner/coding:z
       # Existing products, read-only. PRODUCTS_DIR = absolute path of the folder
       # that holds the checkouts; unset = an empty volume.
       - ${PRODUCTS_DIR:-pf_products}:/home/runner/products:ro
@@ -141,6 +147,7 @@ services:
       - SPRINT_RUNNER_PORT=8002
       - CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
       - PRODUCTS_DIR_HOST=${PRODUCTS_DIR:-}
+      - PROJECTS_DIR_HOST=${PROJECTS_DIR:-}
       - *config-path
     restart: unless-stopped
     healthcheck:
