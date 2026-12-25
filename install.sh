@@ -153,6 +153,9 @@ services:
       # config volume) — no host ~/.claude needed.
       - pf_config:/data/config
       - pf_projects:/home/runner/coding              # agile-team build workspace
+      # Existing products, read-only. PRODUCTS_DIR = absolute path of the folder
+      # that holds the checkouts; unset = an empty volume.
+      - ${PRODUCTS_DIR:-pf_products}:/home/runner/products:ro
       - pf_templates:/app/templates
       - pf_pipeline_runs:/app/data/pipelines/runs:ro
       - pf_figma_cache:/figma-cache:ro
@@ -161,6 +164,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - SPRINT_RUNNER_PORT=8002
       - CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
+      - PRODUCTS_DIR_HOST=${PRODUCTS_DIR:-}
       - *config-path
     restart: unless-stopped
     healthcheck:
@@ -239,6 +243,7 @@ volumes:
   pf_templates:
   pf_persona_git:
   pf_projects:
+  pf_products:
   pf_figma_cache:
   pf_mcp_tokens:
   pf_autopilot:
