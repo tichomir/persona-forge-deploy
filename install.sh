@@ -294,15 +294,65 @@ PF_DEPLOY_RAW="${PF_DEPLOY_RAW:-https://raw.githubusercontent.com/tichomir/perso
 # of text before the line you actually wanted.
 TAIL="${PERSONAFORGE_LOG_TAIL:-100}"
 
-if command -v docker >/dev/null 2>&1; then
-    docker compose version >/dev/null 2>&1 && COMPOSE="docker compose" || COMPOSE="docker-compose"
-elif command -v podman >/dev/null 2>&1; then
-    COMPOSE="podman-compose"
-else
-    echo "No container runtime found (docker/podman)." >&2; exit 1
-fi
+# Which engine runs THIS install? The installer prefers Podman; this script used
+# to take Docker whenever its command existed, even with Docker not running. The
+# data sits in one engine's volumes, and `up` on the other one would start a
+# second, empty PersonaForge. So: with both present, use the one that holds this
+# install's data. PERSONAFORGE_ENGINE=podman|docker overrides.
+have() { command -v "$1" >/dev/null 2>&1; }
+
+pick_engine() {
+    case "${PERSONAFORGE_ENGINE:-}" in
+        podman|docker) echo "$PERSONAFORGE_ENGINE"; return 0 ;;
+        "") ;;
+        *) echo "PERSONAFORGE_ENGINE must be podman or docker." >&2; return 1 ;;
+    esac
+    if ! have podman && ! have docker; then
+        echo "No container runtime found (podman/docker)." >&2; return 1
+    fi
+    have docker || { echo podman; return 0; }
+    have podman || { echo docker; return 0; }
+
+    # Compose names volumes <project>_<volume>; project = the folder's name.
+    project="${COMPOSE_PROJECT_NAME:-$(basename "$HOME_DIR")}"
+    project="$(printf '%s' "$project" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-' | sed 's/^[_-]*//')"
+    down=""
+    for e in podman docker; do
+        if vols="$("$e" volume ls -q 2>/dev/null)"; then
+            if printf '%s\n' "$vols" | grep -qx "${project}_pf_config"; then
+                echo "$e"; return 0
+            fi
+        else
+            down="$down $e"
+        fi
+    done
+    if [ -n "$down" ]; then
+        echo "Could not find this install's data, and not running:$down." >&2
+        echo "Start it and try again, or choose with PERSONAFORGE_ENGINE=podman (or docker)." >&2
+        return 1
+    fi
+    echo podman   # nothing stored yet: same preference as the installer
+}
+
+pick_compose() {
+    engine="$(pick_engine)" || return 1
+    if [ "$engine" = podman ]; then
+        if have podman-compose; then echo "podman-compose"
+        elif podman compose version >/dev/null 2>&1; then echo "podman compose"
+        else echo "Podman needs podman-compose:  pip3 install podman-compose" >&2; return 1
+        fi
+    elif docker compose version >/dev/null 2>&1; then echo "docker compose"
+    else echo "docker-compose"
+    fi
+}
 
 [ -f "$HOME_DIR/$COMPOSE_FILE" ] || { echo "Not installed: $HOME_DIR/$COMPOSE_FILE missing. Run the installer first." >&2; exit 1; }
+
+COMPOSE=""
+case "${1:-}" in
+    start|up|stop|down|restart|recreate|update|logs|status|ps|uninstall)
+        COMPOSE="$(pick_compose)" || exit 1 ;;
+esac
 
 run() { ( cd "$HOME_DIR" && $COMPOSE -f "$COMPOSE_FILE" "$@" ); }
 
@@ -404,6 +454,7 @@ personaforge — manage your PersonaForge install
   personaforge uninstall      Stop + remove the compose file (keeps data/)
 
 Install dir: $HOME_DIR   (override with PERSONAFORGE_HOME)
+Podman or Docker is found automatically (override with PERSONAFORGE_ENGINE)
 EOF
         ;;
     *) echo "Unknown command: $1 (try 'personaforge help')" >&2; exit 1 ;;
