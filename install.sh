@@ -69,7 +69,7 @@ cat > "$HOME_DIR/docker-compose.release.yml" <<'COMPOSE_EOF'
 #   docker compose -f docker-compose.release.yml up -d
 #   open http://localhost:3000        # paste your Anthropic key in the wizard
 #
-# Update:   docker compose -f docker-compose.release.yml pull && up -d
+# Update:   docker compose -f docker-compose.release.yml pull && up -d --force-recreate
 # Backup:   docker run --rm -v personaforge_pf_personas:/d -v "$PWD":/b alpine \
 #               tar czf /b/personas.tgz -C /d .    (repeat per volume)
 #
@@ -263,7 +263,7 @@ cd "$HOME_DIR"
 say "Pulling images (first time may take a minute)…"
 PF_REGISTRY="$REGISTRY" PF_VERSION="$VERSION" $COMPOSE -f docker-compose.release.yml pull
 say "Starting PersonaForge…"
-PF_REGISTRY="$REGISTRY" PF_VERSION="$VERSION" PORT="$PORT" $COMPOSE -f docker-compose.release.yml up -d
+PF_REGISTRY="$REGISTRY" PF_VERSION="$VERSION" PORT="$PORT" $COMPOSE -f docker-compose.release.yml up -d --force-recreate
 
 # 5. Install the `personaforge` lifecycle command (best-effort)
 BIN_DIR="$HOME/.local/bin"
@@ -426,7 +426,11 @@ case "${1:-}" in
                 rm -f "$tmp2" "$tmp2.done" 2>/dev/null || true
             fi
         fi
-        run pull && run up -d ;;
+        # --force-recreate: podman-compose replaces a container only when its
+        # SETTINGS changed, not when a newer image was pulled. Without it, an
+        # update to a release with the same compose file kept the old version
+        # running and said nothing. Data is in named volumes and stays.
+        run pull && run up -d --force-recreate ;;
     logs)
         shift
         n="$TAIL"
@@ -453,7 +457,8 @@ personaforge — manage your PersonaForge install
   personaforge stop           Stop the stack
   personaforge restart [svc]  Bounce the stack (or one service) in place
   personaforge recreate       Tear down and recreate (after a compose change)
-  personaforge update         Refresh the compose + this command, pull images, restart
+  personaforge update         Refresh the compose + this command, pull images,
+                              replace the running version (keeps your data)
   personaforge logs [svc]     Follow logs, last $TAIL lines first
                               (-n 500 / --tail=all for more history)
   personaforge status         Show container status
