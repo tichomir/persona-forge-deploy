@@ -45,7 +45,7 @@ $composePath = Join-Path $HomeDir "docker-compose.release.yml"
 #   docker compose -f docker-compose.release.yml up -d
 #   open http://localhost:3000        # paste your Anthropic key in the wizard
 #
-# Update:   docker compose -f docker-compose.release.yml pull && up -d
+# Update:   docker compose -f docker-compose.release.yml pull && up -d --force-recreate
 # Backup:   docker run --rm -v personaforge_pf_personas:/d -v "$PWD":/b alpine \
 #               tar czf /b/personas.tgz -C /d .    (repeat per volume)
 #
@@ -240,7 +240,7 @@ $env:PF_REGISTRY = $Registry; $env:PF_VERSION = $Version; $env:PORT = $Port
 Say "Pulling images…"
 Invoke-Expression "$Compose -f docker-compose.release.yml pull"
 Say "Starting PersonaForge…"
-Invoke-Expression "$Compose -f docker-compose.release.yml up -d"
+Invoke-Expression "$Compose -f docker-compose.release.yml up -d --force-recreate"
 Pop-Location
 
 Say "PersonaForge is starting at http://localhost:$Port — connect Claude in Settings -> Anthropic:"
