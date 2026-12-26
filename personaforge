@@ -153,7 +153,11 @@ case "${1:-}" in
                 rm -f "$tmp2" "$tmp2.done" 2>/dev/null || true
             fi
         fi
-        run pull && run up -d ;;
+        # --force-recreate: podman-compose replaces a container only when its
+        # SETTINGS changed, not when a newer image was pulled. Without it, an
+        # update to a release with the same compose file kept the old version
+        # running and said nothing. Data is in named volumes and stays.
+        run pull && run up -d --force-recreate ;;
     logs)
         shift
         n="$TAIL"
@@ -180,7 +184,8 @@ personaforge — manage your PersonaForge install
   personaforge stop           Stop the stack
   personaforge restart [svc]  Bounce the stack (or one service) in place
   personaforge recreate       Tear down and recreate (after a compose change)
-  personaforge update         Refresh the compose + this command, pull images, restart
+  personaforge update         Refresh the compose + this command, pull images,
+                              replace the running version (keeps your data)
   personaforge logs [svc]     Follow logs, last $TAIL lines first
                               (-n 500 / --tail=all for more history)
   personaforge status         Show container status
